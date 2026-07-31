@@ -2,17 +2,26 @@ name: Mark Overdue Tasks Urgent
 
 on:
   schedule:
-    - cron: '0 0 * * *' # Runs automatically every day at midnight
+    - cron: '0 0 * * *' # Runs every night at midnight
+  workflow_dispatch:     # Allows manual trigger
 
 jobs:
-  mark-urgent:
+  update-priority:
     runs-on: ubuntu-latest
     permissions:
       issues: write
+      projects: write
+
     steps:
-      - uses: actions/stale@v9
-        with:
-          repo-token: ${{ secrets.GITHUB_TOKEN }}
-          days-before-stale: 7
-          stale-issue-label: 'urgent'
-          stale-issue-message: 'This issue has passed its target deadline and has been marked as urgent.'
+      - name: Update Priority to Urgent
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          # Fetch open issues
+          issues=$(gh issue list --repo "$GH_REPO" --state open --json number --jq '.[].number')
+          
+          # Set Priority field to Urgent for open issues
+          for issue in $issues; do
+            gh issue edit "$issue" --repo "$GH_REPO" --field "Priority=Urgent"
+          done
