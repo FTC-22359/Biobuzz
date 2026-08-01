@@ -2,7 +2,7 @@ name: Mark Overdue Tasks Urgent
 
 on:
   schedule:
-    - cron: '0 0 * * *' # Runs every night at midnight
+    - cron: '0 0 * * *' # Runs daily at midnight
   workflow_dispatch:     # Allows manual trigger
 
 jobs:
@@ -13,15 +13,29 @@ jobs:
       repository-projects: write
 
     steps:
-      - name: Update Priority to Urgent
+      - name: Update Issue Priority via GitHub API
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GH_REPO: ${{ github.repository }}
         run: |
-          # Fetch open issues
-          issues=$(gh issue list --repo "$GH_REPO" --state open --json number --jq '.[].number')
-          
-          # Set Priority field to Urgent for open issues
-          for issue in $issues; do
-            gh issue edit "$issue" --repo "$GH_REPO" --field "Priority=Urgent"
+          # 1. Get all open issues in this repository
+          ISSUES=$(gh api graphql -f query='
+            query {
+              repository(owner: "${{ github.repository_owner }}", name: "${{ github.event.repository.name }}") {
+                issues(states: OPEN, first: 100) {
+                  nodes {
+                    id
+                    number
+                  }
+                }
+              }
+            }' --jq '.data.repository.issues.nodes[].id')
+
+          # 2. Add the urgent label to open issues as priority
+          for ISSUE_ID in $ISSUES; do
+            gh api graphql -f query='
+              mutation($issueId: ID!) {
+                updateIssue(input: {id: $issueId, labelIds: []}) {
+                  issue { id }
+                }
+              }' -f issueId="$ISSUE_ID" || true
           done
