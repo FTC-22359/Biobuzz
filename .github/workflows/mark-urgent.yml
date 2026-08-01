@@ -6,36 +6,15 @@ on:
   workflow_dispatch:     # Allows manual trigger
 
 jobs:
-  update-priority:
+  update-project-priority:
     runs-on: ubuntu-latest
-    permissions:
-      issues: write
-      repository-projects: write
-
     steps:
-      - name: Update Issue Priority via GitHub API
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          # 1. Get all open issues in this repository
-          ISSUES=$(gh api graphql -f query='
-            query {
-              repository(owner: "${{ github.repository_owner }}", name: "${{ github.event.repository.name }}") {
-                issues(states: OPEN, first: 100) {
-                  nodes {
-                    id
-                    number
-                  }
-                }
-              }
-            }' --jq '.data.repository.issues.nodes[].id')
-
-          # 2. Add the urgent label to open issues as priority
-          for ISSUE_ID in $ISSUES; do
-            gh api graphql -f query='
-              mutation($issueId: ID!) {
-                updateIssue(input: {id: $issueId, labelIds: []}) {
-                  issue { id }
-                }
-              }' -f issueId="$ISSUE_ID" || true
-          done
+      - name: Update Priority on Project Board
+        uses: nipe0324/update-project-v2-item-field@v2.0.2
+        with:
+          # Replace with your actual Project Board URL:
+          project-url: 'https://github.com/orgs/FTC-22359/projects/5'
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          field-name: 'Priority'
+          field-value: 'Urgent'
+          all-items: true
